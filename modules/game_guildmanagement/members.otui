@@ -21,20 +21,29 @@ EntryPanel < Panel
   
   Panel
     id: vocation
-    image-source: /images/guild_management/knight
+    size: 22 22
+    image-source: /images/guild_management/vocations/1
+    image-smooth: true
     margin-left: 8
-    margin-right: 8
-  
+    margin-right: 4
+
+  Label
+    id: vocationName
+    text-align: center
+    width: 90
+    text: Vocation
+    color: #c0c0c0
+
   Label
     id: name
     text-align: center
-    width: 125
+    width: 95
     text: Player Name
     color: #dfdfdf
   
   Panel
     id: options
-    width: 75
+    width: 105
     layout:
       type: horizontalBox
       spacing: 10
@@ -45,6 +54,13 @@ EntryPanel < Panel
       size: 18 18
       image-source: /images/game/npcicons/icon_chat
       tooltip: Open private chat
+    
+    UIButton
+      id: kick
+      size: 18 18
+      image-source: /images/guild_management/kicked
+      image-smooth: true
+      tooltip: Kick member
     
     Button
       id: menu
@@ -104,15 +120,19 @@ Panel
 
     HeaderLabel
       text: Voc.
-      width: 50
+      width: 34
+
+    HeaderLabel
+      text: Vocation
+      width: 90
 
     HeaderLabel
       text: Name
-      width: 125
+      width: 95
 
     HeaderLabel
       text: Options
-      width: 75
+      width: 105
 
     HeaderLabel
       text: Rank
@@ -131,7 +151,7 @@ Panel
     anchors.top: prev.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.bottom: parent.bottom
+    anchors.bottom: inviteBar.top
     vertical-scrollbar: scrollbar
     image-source: /images/ui/textedit
     image-border: 1
@@ -141,7 +161,36 @@ Panel
   VerticalScrollBar
     id: scrollbar
     anchors.top: parent.top
-    anchors.bottom: parent.bottom
+    anchors.bottom: inviteBar.top
     anchors.right: parent.right
     step: 50
     pixels-scroll: true
+
+  Panel
+    id: inviteBar
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 30
+    margin-top: 4
+
+    Panel
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.verticalCenter: parent.verticalCenter
+      size: 308 22
+      layout:
+        type: horizontalBox
+        spacing: 8
+
+      TextEdit
+        id: inviteName
+        width: 220
+        height: 20
+        placeholder: Player name
+        placeholder-color: #6E706F
+
+      Button
+        id: inviteBtn
+        text: Invite
+        width: 80
+        @onClick: modules.game_guildmanagement.inviteMember()

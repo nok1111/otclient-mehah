@@ -301,7 +301,7 @@ Panel
       anchors.top: parent.top
       anchors.left: prev.right
       anchors.right: parent.right
-      height: 146
+      height: 186
       margin-left: 5
       text: Upgrades
 
@@ -323,6 +323,46 @@ Panel
           text-auto-resize: true
           color: #dfdfdf
           text: 0
+
+      Panel
+        anchors.top: prev.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 5
+        height: 14
+        layout: horizontalBox
+
+        Label
+          width: 130
+          color: #dfdfdf
+          text: Guild Members
+
+        Label
+          id: statsMembers
+          text-align: left
+          text-auto-resize: true
+          color: #dfdfdf
+          text: 0 / 0
+
+      Panel
+        anchors.top: prev.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        margin-top: 5
+        height: 14
+        layout: horizontalBox
+
+        Label
+          width: 130
+          color: #dfdfdf
+          text: Slots Next Lvl
+
+        Label
+          id: nextSlots
+          text-align: left
+          text-auto-resize: true
+          color: #00BC00
+          text: +0
 
       ProgressBar
         id: guildExp
@@ -437,55 +477,17 @@ Panel
         anchors.top: parent.top
         anchors.left: parent.left
         size: 32 32
-        item-id: 3043
-        virtual: true
-
-      SpinBox
-        id: crystal
-        anchors.verticalCenter: prev.verticalCenter
-        anchors.left: prev.right
-        width: 40
-        minimum: 0
-        maximum: 999
-        value: 0
-        mouse-scroll: false
-        focusable: true
-
-      UIItem
-        anchors.top: parent.top
-        anchors.left: prev.right
-        size: 32 32
-        item-id: 3035
-        virtual: true
-
-      SpinBox
-        id: plat
-        anchors.verticalCenter: prev.verticalCenter
-        anchors.left: prev.right
-        width: 40
-        minimum: 0
-        maximum: 999
-        value: 0
-        mouse-scroll: false
-        focusable: true
-
-      UIItem
-        anchors.top: parent.top
-        anchors.left: prev.right
-        size: 32 32
         item-id: 3031
         virtual: true
 
-      SpinBox
-        id: gold
+      TextEdit
+        id: amount
         anchors.verticalCenter: prev.verticalCenter
         anchors.left: prev.right
-        width: 40
-        minimum: 0
-        maximum: 999
-        value: 0
-        mouse-scroll: false
-        focusable: true
+        anchors.right: parent.right
+        margin-left: 8
+        margin-right: 8
+        placeholder: Gold amount
 
       Button
         anchors.left: parent.left

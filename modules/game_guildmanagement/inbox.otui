@@ -1,277 +1,84 @@
 InboxDate < Label
   id: date
   anchors.top: parent.top
-  anchors.left: parent.left
+  anchors.right: parent.right
   text-auto-resize: true
+  color: #c0c0c0
   margin-top: -18
+  margin-right: 4
 
-DepositInbox < MiniPanel
-  height: 89
-  text: Gold Deposit
-
-  InboxDate
-  
-  Panel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    image-source: /images/guild_management/deposit
-  
-  Panel
-    id: panel
-    anchors.top: parent.top
-    anchors.left: prev.right
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
-
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
-
-JoinedInbox < MiniPanel
-  height: 89
-  text: Member Joined
+InboxMsg < MiniPanel
+  height: 44
 
   InboxDate
-  
-  Panel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    image-source: /images/guild_management/joined
-  
-  Panel
-    id: panel
-    anchors.top: parent.top
-    anchors.left: prev.right
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
 
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
-
-LeftInbox < MiniPanel
-  height: 89
-  text: Member Left
-
-  InboxDate
-  
-  Panel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    image-source: /images/guild_management/left
-  
-  Panel
-    id: panel
-    anchors.top: parent.top
-    anchors.left: prev.right
-    anchors.right: parent.right
-    anchors.bottom: parent.bottom
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
-
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
-
-WarInbox < MiniPanel
-  height: 95
-  text: War Declaration
-
-  InboxDate
-  
-  Panel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    image-source: /images/guild_management/war
-  
-  Panel
-    id: panel
-    anchors.top: parent.top
-    anchors.left: prev.right
-    anchors.right: parent.right
-    anchors.bottom: next.top
-    margin-bottom: 2
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
-
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
-  
-  Button
-    id: acceptBtn
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 2
-    image-color: green
-    margin-left: 55
-    text: Accept
-
-    $disabled:
-      height: 0
-  
-  Button
-    id: rejectBtn
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 2
-    image-color: red
-    margin-right: 55
-    text: Reject
-
-    $disabled:
-      height: 0
-
-RequestInbox < MiniPanel
-  height: 95
-  text: Join Request
-
-  InboxDate
-  
-  Panel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    image-source: /images/guild_management/invite
-  
-  Panel
-    id: panel
-    anchors.top: parent.top
-    anchors.left: prev.right
-    anchors.right: parent.right
-    anchors.bottom: next.top
-    margin-bottom: 2
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
-
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
-  
-  Button
-    id: acceptBtn
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 2
-    image-color: green
-    margin-left: 55
-    text: Accept
-
-    $disabled:
-      height: 0
-  
-  Button
-    id: rejectBtn
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 2
-    image-color: red
-    margin-right: 55
-    text: Reject
-
-    $disabled:
-      height: 0
-
-InviteInbox < MiniPanel
-  height: 95
-  text: Join Invitation
-
-  InboxDate
-  
   Panel
     id: icon
     anchors.top: parent.top
     anchors.left: parent.left
-    size: 64 64
-    image-source: /images/guild_management/invite
-  
+    size: 20 20
+    margin-top: 1
+    margin-left: 1
+
+  Label
+    id: text
+    anchors.top: parent.top
+    anchors.left: prev.right
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-left: 6
+    margin-right: 2
+    text-wrap: true
+
+InboxMsgActions < MiniPanel
+  height: 70
+
+  InboxDate
+
   Panel
-    id: panel
+    id: icon
+    anchors.top: parent.top
+    anchors.left: parent.left
+    size: 20 20
+    margin-top: 1
+    margin-left: 1
+
+  Label
+    id: text
     anchors.top: parent.top
     anchors.left: prev.right
     anchors.right: parent.right
     anchors.bottom: next.top
+    margin-left: 6
+    margin-right: 2
     margin-bottom: 2
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
+    text-wrap: true
 
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
-  
-  Button
-    id: acceptBtn
-    anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
-    margin-bottom: 2
-    image-color: green
-    margin-left: 55
-    text: Accept
-
-    $disabled:
-      height: 0
-  
   Button
     id: rejectBtn
     anchors.bottom: parent.bottom
-    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.right: parent.right
     margin-bottom: 2
+    margin-right: 4
+    width: 70
     image-color: red
-    margin-right: 55
     text: Reject
 
     $disabled:
       height: 0
 
-KickedInbox < MiniPanel
-  height: 89
-  text: Kicked Out
-
-  InboxDate
-  
-  Panel
-    id: icon
-    anchors.top: parent.top
-    anchors.left: parent.left
-    size: 64 64
-    image-source: /images/guild_management/kicked
-  
-  Panel
-    id: panel
-    anchors.top: parent.top
-    anchors.left: prev.right
-    anchors.right: parent.right
+  Button
+    id: acceptBtn
     anchors.bottom: parent.bottom
-    margin-left: 2
-    padding: 2
-    image-source: /images/guild_management/panel_small_dark
-    image-border: 1
+    anchors.right: prev.left
+    margin-bottom: 2
+    margin-right: 6
+    width: 70
+    image-color: green
+    text: Accept
 
-    Label
-      id: text
-      anchors.fill: parent
-      text-wrap: true
+    $disabled:
+      height: 0
 
 Panel
   UIScrollArea
@@ -294,4 +101,3 @@ Panel
     anchors.left: prev.right
     step: 50
     pixels-scroll: true
-  

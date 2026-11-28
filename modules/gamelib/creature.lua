@@ -150,6 +150,14 @@ function Creature:onEmblemChange(emblemId)
     end
 end
 
+-- Lua fallback for the C++ Creature::setEmblem binding (not present in older builds)
+if not Creature.setEmblem then
+    function Creature:setEmblem(emblemId)
+        local imagePath = getEmblemImagePath(emblemId)
+        self:setEmblemTexture(imagePath or '')
+    end
+end
+
 function Creature:onTypeChange(typeId)
     local imagePath = getTypeImagePath(typeId)
     if imagePath then

@@ -130,6 +130,26 @@ Panel
     enabled: false
   
   Button
+    id: rankUp
+    anchors.left: prev.right
+    anchors.bottom: parent.bottom
+    width: 40
+    margin-left: 5
+    text: Up
+    @onClick: modules.game_guildmanagement.moveRank(-1)
+    enabled: false
+  
+  Button
+    id: rankDown
+    anchors.left: prev.right
+    anchors.bottom: parent.bottom
+    width: 45
+    margin-left: 5
+    text: Down
+    @onClick: modules.game_guildmanagement.moveRank(1)
+    enabled: false
+  
+  Button
     id: save
     anchors.right: parent.right
     anchors.bottom: parent.bottom

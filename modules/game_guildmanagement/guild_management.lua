@@ -5,16 +5,31 @@ local NETWORK_ACTION = {}
 local TOTAL_EMBLEMS = 25
 local BUFFS_ROWS = 9
 
-local VocationIcon = {
-  [1] = "sorc",
-  [2] = "druid",
-  [3] = "paladin",
-  [4] = "knight",
-  [5] = "sorc",
-  [6] = "druid",
-  [7] = "paladin",
-  [8] = "knight"
+local VOCATION_NAMES = {
+  [1] = "Magician",
+  [2] = "Templar",
+  [3] = "Nightblade",
+  [4] = "Dragon Knight",
+  [5] = "Warlock",
+  [6] = "Stellar",
+  [7] = "Monk",
+  [8] = "Druid",
+  [9] = "Light Dancer",
+  [10] = "Archer",
+  [11] = "Bard",
+  [12] = "Tinker",
+  [13] = "Samurai",
+  [14] = "Blood Mage",
+  [15] = "Warden"
 }
+
+local function vocationIcon(voc)
+  voc = tonumber(voc)
+  if voc and voc >= 1 and voc <= 15 then
+    return "/images/guild_management/vocations/" .. voc
+  end
+  return "/images/guild_management/unknown"
+end
 
 local MESSAGE_STYLES = {}
 
@@ -119,6 +134,7 @@ function init()
     ["emblems"] = onUpdateEmblems,
     ["disbanded"] = onGuildDisbanded,
     ["finished"] = onMessageFinished,
+    ["invitePrompt"] = onGuildInvitePrompt,
     ["buffs"] = onGuildBuffs,
     ["pacifism"] = onPacifismStatus,
     ["pacifismUp"] = onPacifismUpdate,
@@ -290,14 +306,29 @@ function onGuildsConfig(data)
   GUILDS_CFG = data
 
   MESSAGE_STYLES = {
-    [GUILDS_CFG.MESSAGE_TYPES.JOIN_INVITATION] = "InviteInbox",
-    [GUILDS_CFG.MESSAGE_TYPES.KICKED_OUT] = "KickedInbox",
-    [GUILDS_CFG.MESSAGE_TYPES.JOIN_REQUEST] = "RequestInbox",
-    [GUILDS_CFG.MESSAGE_TYPES.MEMBER_JOINED] = "JoinedInbox",
-    [GUILDS_CFG.MESSAGE_TYPES.MEMBER_LEFT] = "LeftInbox",
-    [GUILDS_CFG.MESSAGE_TYPES.GOLD_DEPOSIT] = "DepositInbox",
-    [GUILDS_CFG.MESSAGE_TYPES.WAR_DECLARATION] = "WarInbox"
+    [GUILDS_CFG.MESSAGE_TYPES.JOIN_INVITATION] = {widget = "InboxMsgActions", title = "Join Invitation", icon = "invite"},
+    [GUILDS_CFG.MESSAGE_TYPES.KICKED_OUT] = {widget = "InboxMsg", title = "Kicked Out", icon = "kicked"},
+    [GUILDS_CFG.MESSAGE_TYPES.JOIN_REQUEST] = {widget = "InboxMsgActions", title = "Join Request", icon = "invite"},
+    [GUILDS_CFG.MESSAGE_TYPES.MEMBER_JOINED] = {widget = "InboxMsg", title = "Member Joined", icon = "joined"},
+    [GUILDS_CFG.MESSAGE_TYPES.MEMBER_LEFT] = {widget = "InboxMsg", title = "Member Left", icon = "left"},
+    [GUILDS_CFG.MESSAGE_TYPES.GOLD_DEPOSIT] = {widget = "InboxMsg", title = "Gold Deposit", icon = "deposit"},
+    [GUILDS_CFG.MESSAGE_TYPES.WAR_DECLARATION] = {widget = "InboxMsgActions", title = "War Declaration", icon = "war"}
   }
+end
+
+function updateMemberSlots()
+  if not myGuild or not myGuild.members then
+    return
+  end
+  local stats = generalPanel.general.stats
+  stats:recursiveGetChildById("statsMembers"):setText(myGuild.members[1] .. " / " .. myGuild.members[2])
+  local slotsLabel = stats:recursiveGetChildById("nextSlots")
+  if (myGuild.level or 0) >= (GUILDS_CFG.LEVEL_MAX or 10) then
+    slotsLabel:setText("MAX")
+  else
+    local per = GUILDS_CFG.MEMBERS_PER_LEVEL or 0
+    slotsLabel:setText("+" .. per .. " (" .. myGuild.members[2] + per .. " total)")
+  end
 end
 
 function onGeneralGuildData(data)
@@ -323,7 +354,15 @@ function onGeneralGuildData(data)
     permissions = data.permissions
     myGuild = data
 
-    ranksPanelBtn:setEnabled(hasPermission(GUILDS_CFG.PERMISSIONS.EDIT_ROLES))
+    ranksPanelBtn:setEnabled(data.leader == g_game.getCharacterName())
+    local inviteBtn = membersPanel:recursiveGetChildById("inviteBtn")
+    if inviteBtn then
+      inviteBtn:setEnabled(hasPermission(GUILDS_CFG.PERMISSIONS.INVITE_MEMBERS))
+    end
+    local inviteName = membersPanel:recursiveGetChildById("inviteName")
+    if inviteName then
+      inviteName:setEnabled(hasPermission(GUILDS_CFG.PERMISSIONS.INVITE_MEMBERS))
+    end
     window.settingsBtn:setVisible(hasPermission(GUILDS_CFG.PERMISSIONS.EDIT_SETTINGS))
     window.leaveBtn:setText(myGuild.leader == g_game.getCharacterName() and "Disband" or "Leave")
     window.leaveBtn:show()
@@ -350,25 +389,33 @@ function onGeneralGuildData(data)
     end
 
     setGuildEmblem(generalPanel.general:recursiveGetChildById("emblem"), data.emblem)
+    updateMemberSlots()
 
     local guildExp = generalPanel.general.stats.guildExp
     -- 1: current gold
-    -- 2: gold for next level
-    guildExp:setValue(data.exp[1], 0, data.exp[2])
-    local need = math.max(0, data.exp[2] - data.exp[1])
-    if need == 0 then
+    -- 2: gold for next level (0 = max level reached)
+    if data.exp[2] == 0 then
+      guildExp:setValue(data.exp[1], 0, math.max(1, data.exp[1]))
       guildExp:setBackgroundColor("#00FFAA")
-      guildExp:setTooltip("Guild has enough gold to level up.")
-      if hasPermission(GUILDS_CFG.PERMISSIONS.MANAGE_GOLD) then
-        generalPanel.general.stats.levelUp:enable()
-      end
-    else
-      guildExp:setBackgroundColor("#FFAA00")
-      guildExp:setTooltip("Deposit at least " .. data.exp[2] - data.exp[1] .. " gold to level up.")
+      guildExp:setTooltip("Guild is at the maximum level.")
       generalPanel.general.stats.levelUp:disable()
+      generalPanel.general.stats:recursiveGetChildById("nextLevel"):setText("MAX")
+    else
+      guildExp:setValue(data.exp[1], 0, data.exp[2])
+      local need = math.max(0, data.exp[2] - data.exp[1])
+      if need == 0 then
+        guildExp:setBackgroundColor("#00FFAA")
+        guildExp:setTooltip("Guild has enough gold to level up.")
+        if hasPermission(GUILDS_CFG.PERMISSIONS.MANAGE_GOLD) then
+          generalPanel.general.stats.levelUp:enable()
+        end
+      else
+        guildExp:setBackgroundColor("#FFAA00")
+        guildExp:setTooltip("Deposit at least " .. data.exp[2] - data.exp[1] .. " gold to level up.")
+        generalPanel.general.stats.levelUp:disable()
+      end
+      generalPanel.general.stats:recursiveGetChildById("nextLevel"):setText(data.exp[2])
     end
-
-    generalPanel.general.stats:recursiveGetChildById("nextLevel"):setText(data.exp[2])
 
     for row = 1, BUFFS_ROWS do
       local buff = data.buffs[row]
@@ -419,6 +466,22 @@ function onGeneralGuildData(data)
   end
 end
 
+local function updateMemberOptionsPadding(widget)
+  local used = 24 -- menu button
+  local spacing = 0
+  if widget.options.chat:isVisible() then
+    used = used + 18
+    spacing = spacing + 10
+  end
+  if widget.options.kick:isVisible() then
+    used = used + 18
+    spacing = spacing + 10
+  end
+  local pad = math.max(0, math.floor((105 - used - spacing) / 2))
+  widget.options:setPaddingLeft(pad)
+  widget.options:setPaddingRight(pad)
+end
+
 function onGuildMembersData(data)
   myGuild.membersList = data
   for i, member in ipairs(data) do
@@ -428,11 +491,19 @@ function onGuildMembersData(data)
       entry:setOn(true)
     end
     entry.position:setText(i .. ".")
-    entry.vocation:setImageSource("/images/guild_management/" .. (VocationIcon[member.voc] or "unknown"))
+    entry.vocation:setImageSource(vocationIcon(member.voc))
+    entry.vocationName:setText(VOCATION_NAMES[tonumber(member.voc)] or "None")
     entry.name:setText(member.name)
     entry.options.chat:setVisible(member.name ~= g_game.getCharacterName() and member.online)
     entry.options.chat.onClick = function()
       g_game.openPrivateChannel(member.name)
+    end
+    local canKickMember = member.name ~= g_game.getCharacterName()
+      and myGuild.leader ~= member.name
+      and hasPermission(GUILDS_CFG.PERMISSIONS.EDIT_MEMBERS)
+    entry.options.kick:setVisible(canKickMember)
+    entry.options.kick.onClick = function()
+      kickPlayer(member.name)
     end
     entry.rank:setText(member.rank)
     entry.level:setText(member.level)
@@ -453,9 +524,7 @@ function onGuildMembersData(data)
       createMemberMenu(i)
     end
 
-    local chatVisible = entry.options.chat:isVisible()
-    entry.options:setPaddingLeft(chatVisible and 11 or 25)
-    entry.options:setPaddingRight(chatVisible and 11 or 25)
+    updateMemberOptionsPadding(entry)
   end
 end
 
@@ -527,13 +596,10 @@ function onGuildRanksData(data)
           imageOffset = "24 3",
           permission = GUILDS_CFG.PERMISSIONS.MANAGE_BUFFS
         }
-      },
-      nil,
-      {
-        rankId = rank.id
       }
     )
 
+    row.rankId = rank.id
     local isLeader = false
     if rank.leader then
       isLeader = true
@@ -648,29 +714,31 @@ function onGuildInboxMessage(message)
 end
 
 function createMessageWidget(message)
-  local inboxEntry = g_ui.createWidget(MESSAGE_STYLES[message.type])
+  local style = MESSAGE_STYLES[message.type] or {widget = "InboxMsg", title = "Message", icon = "joined"}
+  local inboxEntry = g_ui.createWidget(style.widget)
   inboxEntry:setId("msg" .. message.id)
-  inboxEntry.date:setText(os.date("%X %x", message.date))
+  inboxEntry:setText(style.title)
+  if style.icon then
+    inboxEntry.icon:setImageSource("/images/guild_management/" .. style.icon)
+  end
+  inboxEntry.date:setText(os.date("%d/%m %H:%M", message.date))
   inboxEntry.msgId = message.id
   inboxEntry.type = message.type
   inboxEntry.targetId = message.targetId
   inboxEntry.guildId = message.guildId
   inboxEntry.date = message.date
-  if
-    message.type == GUILDS_CFG.MESSAGE_TYPES.JOIN_INVITATION or message.type == GUILDS_CFG.MESSAGE_TYPES.JOIN_REQUEST or
-      message.type == GUILDS_CFG.MESSAGE_TYPES.WAR_DECLARATION
-   then
+  if style.widget == "InboxMsgActions" then
     if message.finished == 1 then
       inboxEntry.acceptBtn:disable()
       inboxEntry.rejectBtn:disable()
-      inboxEntry:setHeight(95)
+      inboxEntry:setHeight(46)
     else
       inboxEntry.acceptBtn.onClick = acceptMessage
       inboxEntry.rejectBtn.onClick = rejectMessage
-      inboxEntry:setHeight(116)
+      inboxEntry:setHeight(70)
     end
   end
-  inboxEntry.panel.text:setColoredText(generateInboxText(message.text, "#FFFFFF", "#FFAA00"))
+  inboxEntry.text:setColoredText(generateInboxText(message.text, "#FFFFFF", "#FFAA00"))
   return inboxEntry
 end
 
@@ -686,6 +754,48 @@ function rejectMessage(button)
   local targetId = parent.targetId -- this is warId if war declaration
   local guildId = parent.guildId -- this is target guild id if war declaration
   sendPacket("reject", {id = parent.msgId, type = parent.type, targetId = targetId, guildId = guildId})
+end
+
+local invitePromptBox = nil
+
+function onGuildInvitePrompt(data)
+  if invitePromptBox then
+    invitePromptBox:destroy()
+    invitePromptBox = nil
+  end
+
+  local msgId = data.id
+  local guildId = data.guildId
+  local inviter = data.inviter or "Someone"
+  local guildName = data.guildName or "a guild"
+
+  local function close()
+    if invitePromptBox then
+      invitePromptBox:destroy()
+      invitePromptBox = nil
+    end
+  end
+
+  local function answer(accepted)
+    sendPacket(accepted and "accept" or "reject", {
+      id = msgId,
+      type = GUILDS_CFG.MESSAGE_TYPES.JOIN_INVITATION,
+      targetId = 0,
+      guildId = guildId
+    })
+    close()
+  end
+
+  invitePromptBox = displayGeneralBox(
+    tr("Guild Invitation"),
+    tr("%s has invited you to join the guild %s.", inviter, guildName),
+    {
+      { text = tr("Accept"), callback = function() answer(true) end },
+      { text = tr("Reject"), callback = function() answer(false) end }
+    },
+    nil,
+    close
+  )
 end
 
 function onGuildGoldUpdate(data)
@@ -717,6 +827,7 @@ function onGuildLevelUpdate(data)
   myGuild.next = data.next
   generalPanel.general.stats:recursiveGetChildById("level"):setText(data.level)
   generalPanel.general:recursiveGetChildById("members"):setText(data.members[1] .. " / " .. data.members[2])
+  updateMemberSlots()
   updateGoldInfo(data)
 
   for row = 1, BUFFS_ROWS do
@@ -734,6 +845,14 @@ end
 function updateGoldInfo(data)
   generalPanel.general.stats:recursiveGetChildById("gold"):setText(data.gold)
   local guildExp = generalPanel.general.stats.guildExp
+  if data.next == 0 then
+    guildExp:setValue(data.gold, 0, math.max(1, data.gold))
+    guildExp:setBackgroundColor("#00FFAA")
+    guildExp:setTooltip("Guild is at the maximum level.")
+    generalPanel.general.stats.levelUp:disable()
+    generalPanel.general.stats:recursiveGetChildById("nextLevel"):setText("MAX")
+    return
+  end
   guildExp:setValue(data.gold, 0, data.next)
   local need = math.max(0, data.next - data.gold)
   if need == 0 then
@@ -847,8 +966,7 @@ function onGuildMemberOnline(name)
   widget.status.last = os.time()
   widget.status:setTooltip("Online")
 
-  widget.options:setPaddingLeft(11)
-  widget.options:setPaddingRight(11)
+  updateMemberOptionsPadding(widget)
 end
 
 function onGuildMemberOffline(name)
@@ -864,8 +982,7 @@ function onGuildMemberOffline(name)
   widget.status.last = os.time()
   widget.status:setTooltip("Offline for " .. getOfflineTime(os.time()))
 
-  widget.options:setPaddingLeft(25)
-  widget.options:setPaddingRight(25)
+  updateMemberOptionsPadding(widget)
 end
 
 function invitePlayer(name)
@@ -874,6 +991,21 @@ function invitePlayer(name)
   end
 
   sendPacket("invite", name)
+end
+
+function inviteMember()
+  local edit = membersPanel:recursiveGetChildById("inviteName")
+  if not edit then
+    return
+  end
+
+  local name = edit:getText():trim()
+  if #name == 0 then
+    return
+  end
+
+  invitePlayer(name)
+  edit:clearText()
 end
 
 function kickPlayer(name)
@@ -902,6 +1034,7 @@ function onGuildMemberKicked(data)
 
   generalPanel.general:recursiveGetChildById("total"):setText(data.levels)
   generalPanel.general:recursiveGetChildById("members"):setText(data.members[1] .. " / " .. data.members[2])
+  updateMemberSlots()
 
   membersPanel.list:destroyChildren()
   onGuildMembersData(myGuild.membersList)
@@ -915,6 +1048,7 @@ function onGuildMemberJoined(data)
 
   generalPanel.general:recursiveGetChildById("total"):setText(data.levels)
   generalPanel.general:recursiveGetChildById("members"):setText(data.members[1] .. " / " .. data.members[2])
+  updateMemberSlots()
 
   membersPanel.list:destroyChildren()
   onGuildMembersData(myGuild.membersList)
@@ -962,7 +1096,7 @@ function onMessageFinished(data)
 
   widget.acceptBtn:setVisible(false)
   widget.rejectBtn:setVisible(false)
-  widget:setHeight(95)
+  widget:setHeight(46)
 end
 
 function onRemoveEmblem(data)
@@ -992,7 +1126,7 @@ end
 
 function onGuildPermissionsUpdate(perms)
   permissions = perms
-  local hasRankPerms = hasPermission(GUILDS_CFG.PERMISSIONS.EDIT_ROLES)
+  local hasRankPerms = myGuild.leader == g_game.getCharacterName()
   ranksPanelBtn:setEnabled(hasRankPerms)
   if not hasRankPerms then
     if window.tabBar:getCurrentTab() == ranksPanelBtn then
@@ -1015,9 +1149,56 @@ function onGuildMemberRankUpdate(data)
   widget.rank:setText(data.rank)
 end
 
+local function rankRowIndex(row)
+  for i, r in ipairs(ranksPanel.ranksTable.rows) do
+    if r == row then
+      return i
+    end
+  end
+end
+
+local function isLeaderRow(row)
+  for _, rank in ipairs(myGuild.tempRanks) do
+    if rank.id ~= 0 and rank.id == row.rankId and rank.leader then
+      return true
+    end
+  end
+  return false
+end
+
+function moveRank(direction)
+  local table = ranksPanel.ranksTable
+  local row = table.selectedRow
+  if not row or isLeaderRow(row) then
+    return
+  end
+
+  local i = rankRowIndex(row)
+  local j = i and i + direction
+  if not j or j < 2 or j > #table.rows then
+    return
+  end
+
+  local other = table.rows[j]
+  if isLeaderRow(other) then
+    return
+  end
+
+  table.rows[i], table.rows[j] = other, row
+  table.dataSpace:moveChildToIndex(row, j)
+  table:updateRows()
+
+  ranksPanel.save:enable()
+  ranksPanel.reset:enable()
+  onRankRowSelected(table, row, row)
+end
+
 function onRankRowSelected(widget, selectedRow, oldSelectedRow)
   ranksPanel.default:setEnabled(selectedRow ~= nil)
   ranksPanel.delete:setEnabled(selectedRow ~= nil)
+  local i = selectedRow and not isLeaderRow(selectedRow) and rankRowIndex(selectedRow)
+  ranksPanel.rankUp:setEnabled(i ~= nil and i > 2)
+  ranksPanel.rankDown:setEnabled(i ~= nil and i > 1 and i < #ranksPanel.ranksTable.rows)
 end
 
 function onRankPermissionCheck(widget, checked)
@@ -1146,6 +1327,7 @@ function createRank()
     }
   )
 
+  row.rankId = 0
   row:getChildByIndex(1):setPhantom(false)
   row:getChildByIndex(1):setTooltip("Double click to edit title")
   row:getChildByIndex(1).onDoubleClick = editRankTitle
@@ -1244,10 +1426,12 @@ function resetRanks()
   ranksPanel.reset:disable()
   ranksPanel.delete:disable()
   ranksPanel.save:disable()
+  ranksPanel.rankUp:disable()
+  ranksPanel.rankDown:disable()
 end
 
 function saveRanks()
-  if not hasPermission(GUILDS_CFG.PERMISSIONS.EDIT_ROLES) then
+  if myGuild.leader ~= g_game.getCharacterName() then
     return
   end
 
@@ -1279,25 +1463,52 @@ function saveRanks()
     end
   end
 
+  -- send ranks in table order: the server derives rank level from list position
+  local ordered = {}
+  local sent = {}
+  for _, row in ipairs(ranksPanel.ranksTable.rows) do
+    for _, rank in ipairs(myGuild.tempRanks) do
+      if not sent[rank] and
+        ((rank.id == 0 and rank.name == row:getChildByIndex(1):getText()) or
+         (rank.id ~= 0 and rank.id == row.rankId)) then
+        table.insert(ordered, rank)
+        sent[rank] = true
+        break
+      end
+    end
+  end
+  for _, rank in ipairs(myGuild.tempRanks) do
+    if not sent[rank] then
+      table.insert(ordered, rank)
+    end
+  end
+
   ranksPanel.delete:disable()
   ranksPanel.save:disable()
   ranksPanel.reset:disable()
   ranksPanel.default:disable()
-  sendPacket("saveRanks", myGuild.tempRanks)
+  ranksPanel.rankUp:disable()
+  ranksPanel.rankDown:disable()
+  sendPacket("saveRanks", ordered)
 end
 
 function openRankMenu(pos, name)
   local menu = g_ui.createWidget("PopupMenu")
   menu:setGameMenu(true)
+  local sorted = {}
   for _, rank in ipairs(myGuild.ranks) do
     if not rank.leader then
-      menu:addOption(
-        rank.name,
-        function()
-          sendPacket("setRank", {name = name, rankId = rank.id})
-        end
-      )
+      table.insert(sorted, rank)
     end
+  end
+  table.sort(sorted, function(a, b) return (a.level or 0) > (b.level or 0) end)
+  for _, rank in ipairs(sorted) do
+    menu:addOption(
+      rank.name,
+      function()
+        sendPacket("setRank", {name = name, rankId = rank.id})
+      end
+    )
   end
   menu:display(pos)
 end
@@ -1493,19 +1704,16 @@ function createPrevEmblem()
 end
 
 function showDeposit()
-  generalPanel.general.deposit.crystal:setValue(0)
-  generalPanel.general.deposit.plat:setValue(0)
-  generalPanel.general.deposit.gold:setValue(0)
+  generalPanel.general.deposit.amount:setValidCharacters("0123456789")
+  generalPanel.general.deposit.amount:setText("")
   generalPanel.general.deposit:show()
 end
 
 function deposit()
-  local crystal = generalPanel.general.deposit.crystal:getValue()
-  local plat = generalPanel.general.deposit.plat:getValue()
-  local gold = generalPanel.general.deposit.gold:getValue()
-
-  local total = (crystal * 10000) + (plat * 100) + gold
-  sendPacket("donate", total)
+  local gold = math.floor(tonumber(generalPanel.general.deposit.amount:getText()) or 0)
+  if gold > 0 then
+    sendPacket("donate", gold)
+  end
   generalPanel.general.deposit:hide()
 end
 
@@ -2325,26 +2533,23 @@ function getOfflineTime(last)
 end
 
 function generateInboxText(text, color, highlightColor)
-  local tmpData = {}
-
-  for i, part in ipairs(text:split("{")) do
-    if i == 1 then
-      table.insert(tmpData, part)
-      table.insert(tmpData, color)
-    else
-      for j, part2 in ipairs(part:split("}")) do
-        if j == 1 then
-          table.insert(tmpData, part2)
-          table.insert(tmpData, highlightColor)
-        else
-          table.insert(tmpData, part2)
-          table.insert(tmpData, color)
-        end
-      end
+  local result = ""
+  local last = 1
+  for s, hi, e in text:gmatch("(){([^}]*)}()") do
+    local plain = text:sub(last, s - 1)
+    if #plain > 0 then
+      result = result .. "{" .. plain .. ", " .. color .. "}"
     end
+    if #hi > 0 then
+      result = result .. "{" .. hi .. ", " .. highlightColor .. "}"
+    end
+    last = e
   end
-
-  return tmpData
+  local tail = text:sub(last)
+  if #tail > 0 then
+    result = result .. "{" .. tail .. ", " .. color .. "}"
+  end
+  return result
 end
 
 function getForcedWarCost()
