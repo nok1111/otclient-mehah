@@ -86,8 +86,9 @@ function UIPopupMenu:addSeparator()
 end
 
 function UIPopupMenu:addText(text)
-    local optionWidget = g_ui.createWidget("PopupScrollMenuShortcutLabel", self)
+    local optionWidget = g_ui.createWidget(self:getStyleName() .. 'Button', self)
     optionWidget:setText(text)
+    optionWidget:setEnabled(false)
     local width = optionWidget:getTextSize().width + optionWidget:getMarginLeft() + optionWidget:getMarginRight() + 15
     self:setWidth(math.max(self:getWidth(), width))
 end
