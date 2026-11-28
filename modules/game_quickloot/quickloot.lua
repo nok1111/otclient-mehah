@@ -2,24 +2,64 @@ QuickLoot = {}
 
 local MAX_DYNAMIC_CATEGORIES = 63
 
+-- Temporary diagnostics for destination-container routing; disable after verification.
+QuickLoot.diagnosticsEnabled = false
+
+local function traceLootState(event, details)
+    if not QuickLoot.diagnosticsEnabled then
+        return
+    end
+
+    local data = QuickLoot.data or {}
+    local ok, message = pcall(json.encode, {
+        event = event,
+        details = details,
+        fallback = QuickLoot.serverQuickLootFallback,
+        containers = QuickLoot.serverLootContainers or {},
+        categoryItems = QuickLoot.serverCategoryItemsPayload or {},
+        categories = data.categories or {},
+        filter = data.filter,
+        acceptedItems = data.loots and data.loots[2] or {},
+        skippedItems = data.loots and data.loots[1] or {}
+    })
+    if ok then
+        g_logger.info("[QuickLootRoute] " .. message)
+    end
+end
+
+function QuickLoot.onServerContainers(fallback, containers, categoryItems)
+    traceLootState("server-containers", {
+        fallback = fallback,
+        containers = containers,
+        categoryItems = categoryItems
+    })
+    QuickLoot.start(fallback, containers, categoryItems)
+end
+
 local function getFilter(id)
     local filter = {
         [1] = 0,
         [2] = 1
     }
-    return filter[id]
+    return filter[tonumber(id)]
+end
+
+local function normalizeLootFilter(filter)
+    return tonumber(filter) == 1 and 1 or 2
 end
 
 local function ensureLootFilterList(filter)
     QuickLoot.data = QuickLoot.data or {}
     QuickLoot.data.loots = QuickLoot.data.loots or {}
 
-    local normalizedFilter = tonumber(filter) or tonumber(QuickLoot.data.filter) or 2
-    if type(QuickLoot.data.loots[normalizedFilter]) ~= "table" then
-        QuickLoot.data.loots[normalizedFilter] = {}
+    local normalizedFilter = normalizeLootFilter(filter or QuickLoot.data.filter)
+    local lootList = QuickLoot.data.loots[normalizedFilter] or QuickLoot.data.loots[tostring(normalizedFilter)]
+    if type(lootList) ~= "table" then
+        lootList = {}
     end
-
-    return QuickLoot.data.loots[normalizedFilter]
+    QuickLoot.data.loots[normalizedFilter] = lootList
+    QuickLoot.data.loots[tostring(normalizedFilter)] = nil
+    return lootList
 end
 
 local function isCorpseItem(item)
@@ -47,6 +87,7 @@ function QuickLoot.lootNearbyCorpses()
     end
 
     local playerPos = player:getPosition()
+    traceLootState("loot-nearby")
     local corpsesFound = 0
     -- Search reachable 3x3 tiles around the player
     for dx = -1, 1 do
@@ -112,7 +153,7 @@ function quickLootController:onInit()
     QuickLoot.Define()
 
     QuickLoot.data = {
-        filter = 1,
+        filter = 2,
         selectedCategoryId = 1,
         categories = {
             { id = 1, name = "General" }
@@ -120,16 +161,13 @@ function quickLootController:onInit()
         categoryItems = {},
         itemNames = {},
         collapsedCategories = {},
-        loots = {
-            [0] = {},
-            {}
-        }
+        loots = {{}, {}}
     }
 
     quickLootController.ui:hide()
 
     quickLootController:registerEvents(g_game, {
-        onQuickLootContainers = QuickLoot.start
+        onQuickLootContainers = QuickLoot.onServerContainers
     })
     Keybind.new("Loot", "Quick Loot Nearby Corpses", "Shift+Q", "")
     Keybind.bind("Loot", "Quick Loot Nearby Corpses", {
@@ -188,6 +226,7 @@ function quickLootController:onGameStart()
 
     local currentLootList = ensureLootFilterList(QuickLoot.data.filter)
     g_game.requestQuickLootBlackWhiteList(getFilter(QuickLoot.data.filter), #currentLootList, currentLootList)
+    QuickLoot.updateFilterUi()
 end
 
 function quickLootController:onGameEnd()
@@ -202,14 +241,54 @@ function quickLootController:onGameEnd()
 end
 
 function QuickLoot.Define()
+    function QuickLoot.updateFilterUi()
+        local filters = quickLootController.ui and quickLootController.ui.filters
+        if not filters then
+            return
+        end
+
+        local accepted = normalizeLootFilter(QuickLoot.data.filter) == 2
+        local wasUpdating = QuickLoot.updatingFilterCheckboxes
+        QuickLoot.updatingFilterCheckboxes = true
+        if filters.accepted then filters.accepted:setChecked(accepted) end
+        if filters.skipped then filters.skipped:setChecked(not accepted) end
+        if filters.add then
+            filters.add:setText(accepted and tr("Add Accepted Item") or tr("Add Excluded Item"))
+        end
+        if filters.clear then
+            filters.clear:setText(accepted and tr("Clear Accepted List") or tr("Clear Excluded List"))
+        end
+        QuickLoot.updatingFilterCheckboxes = wasUpdating
+    end
+
     function QuickLoot.filter(widget, isChecked)
-        QuickLoot.data.filter = 2
+        if QuickLoot.updatingFilterCheckboxes then
+            return
+        end
+        if widget and isChecked == false then
+            -- Keep one mode selected when the active checkbox is clicked again.
+            QuickLoot.updateFilterUi()
+            return
+        end
+
+        local previousFilter = normalizeLootFilter(QuickLoot.data.filter)
+        local selectedFilter = previousFilter
+        if widget then
+            if widget:getId() == "skipped" then selectedFilter = 1 end
+            if widget:getId() == "accepted" then selectedFilter = 2 end
+        end
+        QuickLoot.data.filter = selectedFilter
+        QuickLoot.updateFilterUi()
         local lootList = ensureLootFilterList(QuickLoot.data.filter)
 
         if not QuickLoot.suppressFilterSyncRequest then
             g_game.requestQuickLootBlackWhiteList(getFilter(QuickLoot.data.filter), #lootList, lootList)
         end
         QuickLoot.loadFilterItems()
+        if widget and selectedFilter ~= previousFilter then
+            QuickLoot.save()
+            traceLootState("set-filter", { filter = selectedFilter })
+        end
     end
 
     function QuickLoot.lootExists(itemId, filter)
@@ -220,9 +299,7 @@ function QuickLoot.Define()
     end
 
     function QuickLoot.addLootList(itemId,filter)
-        if not filter then
-            filter = QuickLoot.data.filter
-        end
+        filter = normalizeLootFilter(filter or QuickLoot.data.filter)
         local lootList = ensureLootFilterList(filter)
         if table.contains(lootList, itemId) then
             return
@@ -230,7 +307,10 @@ function QuickLoot.Define()
 
         table.insert(lootList, itemId)
 
-        g_game.requestQuickLootBlackWhiteList(getFilter(filter), #lootList, lootList)
+        if filter == normalizeLootFilter(QuickLoot.data.filter) then
+            g_game.requestQuickLootBlackWhiteList(getFilter(filter), #lootList, lootList)
+        end
+        QuickLoot.save()
         if quickLootController.ui:isVisible() then
             QuickLoot.loadFilterItems()
         end
@@ -242,13 +322,12 @@ function QuickLoot.Define()
         end
 
         g_game.requestQuickLootBlackWhiteList(getFilter(QuickLoot.data.filter), #lootList, lootList)
+        QuickLoot.save()
         QuickLoot.loadFilterItems()
     end
 
     function QuickLoot.removeLootList(itemId, filter)
-        if not filter then
-            filter = QuickLoot.data.filter
-        end
+        filter = normalizeLootFilter(filter or QuickLoot.data.filter)
         local lootList = ensureLootFilterList(filter)
         if not table.contains(lootList, itemId) then
             return
@@ -256,7 +335,10 @@ function QuickLoot.Define()
 
         table.removevalue(lootList, itemId)
 
-        g_game.requestQuickLootBlackWhiteList(getFilter(filter), #lootList, lootList)
+        if filter == normalizeLootFilter(QuickLoot.data.filter) then
+            g_game.requestQuickLootBlackWhiteList(getFilter(filter), #lootList, lootList)
+        end
+        QuickLoot.save()
         if quickLootController.ui:isVisible() then
             QuickLoot.loadFilterItems()
         end
@@ -288,7 +370,6 @@ function QuickLoot.Define()
                 }
             else
                 QuickLoot.data = result
-                QuickLoot.data.filter = 2 -- Force accepted loot
             end
 
         else
@@ -361,6 +442,7 @@ function QuickLoot.Define()
             QuickLoot.data.selectedCategoryId = tonumber(QuickLoot.data.categories[1].id) or 1
         end
 
+        QuickLoot.data.filter = normalizeLootFilter(QuickLoot.data.filter)
         ensureLootFilterList(1)
         ensureLootFilterList(2)
     end
@@ -809,14 +891,17 @@ function QuickLoot.Define()
 
         QuickLoot.loadFilterItems()
 
-        QuickLoot.data.filter = 2
         QuickLoot.suppressFilterSyncRequest = true
         QuickLoot.filter()
         QuickLoot.suppressFilterSyncRequest = false
         quickLootController.ui.list:getLayout():disableUpdates()
         quickLootController.ui.list:destroyChildren()
 
+        -- Server/UI refreshes must not send a fallback change back to the server.
+        local wasUpdatingFallback = QuickLoot.updatingFallbackCheckbox
+        QuickLoot.updatingFallbackCheckbox = true
         quickLootController.ui.fallbackPanel.checkbox:setChecked(fallback)
+        QuickLoot.updatingFallbackCheckbox = wasUpdatingFallback
         for _, container in pairs(lootContainers) do
             QuickLoot.ensureCategory(container[1], string.format("Category %d", container[1]))
         end
@@ -906,6 +991,11 @@ function QuickLoot.Define()
     end
 
     function QuickLoot.fallback(widget, isChecked)
+        if QuickLoot.updatingFallbackCheckbox then
+            return
+        end
+        QuickLoot.serverQuickLootFallback = isChecked
+        traceLootState("set-fallback", { enabled = isChecked })
         g_game.openContainerQuickLoot(3, nil, {}, nil, nil, isChecked)
     end
 
@@ -992,6 +1082,13 @@ function QuickLoot.Define()
                 QuickLoot.save()
             else
                 local categoryId = tonumber(QuickLoot.lastSelectBag:getId()) or 0
+                traceLootState("assign-container", {
+                    action = 0,
+                    categoryId = categoryId,
+                    itemId = selectedItem:getId(),
+                    position = selectedItem:getPosition(),
+                    stackPos = selectedItem:getStackPos()
+                })
                 g_game.openContainerQuickLoot(0, categoryId,
                     selectedItem:getPosition(), selectedItem:getId(), selectedItem:getStackPos())
                 QuickLoot.lastSelectBag.item:setItem(selectedItem)
@@ -1118,12 +1215,6 @@ function QuickLoot.Define()
         end
         QuickLoot.show()
         QuickLoot.loadFilterItems()
-        if QuickLoot.data.filter == 2
-            and quickLootController.ui.filters
-            and quickLootController.ui.filters.accepted
-            and not quickLootController.ui.filters.accepted:isChecked() then
-            quickLootController.ui.filters.accepted:onClick()
-        end
     end
 
     function QuickLoot.show()
@@ -1135,8 +1226,13 @@ function QuickLoot.Define()
         quickLootController.ui:raise()
         quickLootController.ui:focus()
 
+        -- False is a valid server setting, so only fall back to the checkbox on nil.
+        local fallback = QuickLoot.serverQuickLootFallback
+        if fallback == nil then
+            fallback = quickLootController.ui.fallbackPanel.checkbox:isChecked()
+        end
         QuickLoot.start(
-            QuickLoot.serverQuickLootFallback or quickLootController.ui.fallbackPanel.checkbox:isChecked(),
+            fallback,
             QuickLoot.serverLootContainers or {},
             QuickLoot.serverCategoryItemsPayload
         )

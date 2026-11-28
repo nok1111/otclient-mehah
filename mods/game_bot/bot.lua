@@ -548,6 +548,7 @@ function SimplifiedBot.init()
   if not storage.combat then
     storage.combat = {
       enabled = false,
+      autoTargeting = true,
       attackAll = false,
       attackSummons = false,
       attackPlayers = false,
@@ -560,6 +561,9 @@ function SimplifiedBot.init()
   else
     
     -- Only set defaults for missing fields
+    if storage.combat.autoTargeting == nil then
+      storage.combat.autoTargeting = true
+    end
     if storage.combat.attackSummons == nil then
       storage.combat.attackSummons = false
     end
@@ -676,7 +680,9 @@ end
 function SimplifiedBot.setOff()
   botEnabled = false
   currentTarget = nil
-  if g_game.isOnline() then
+  -- Only cancel attacks when bot combat controls target selection.
+  if g_game.isOnline() and storage.combat and storage.combat.enabled
+      and storage.combat.autoTargeting ~= false then
     g_game.cancelAttack()
   end
   SimplifiedBot.updateStatus()
@@ -729,17 +735,23 @@ function SimplifiedBot.processCombat()
     return 
   end
   
-  -- Check if combat is enabled
+  -- Leave manual targeting untouched while combat automation is disabled.
   if not storage.combat.enabled then
-    -- Cancel any existing attack
-    if g_game.getAttackingCreature() then
-      g_game.cancelAttack()
-    end
     return
   end
   
   if not g_game.isOnline() then return end
   
+  -- Manual mode only casts on the selected target; never select or cancel attacks.
+  if storage.combat.autoTargeting == false then
+    local manualTarget = g_game.getAttackingCreature()
+    currentTarget = manualTarget
+    if manualTarget then
+      SimplifiedBot.castAttackSpell(manualTarget)
+    end
+    return
+  end
+
   local player = g_game.getLocalPlayer()
   if not player then return end
   
@@ -1339,6 +1351,15 @@ function setupCombatPanel()
   end
   combatSetup = true
   
+  local autoTargetingCheckbox = combatPanel:recursiveGetChildById('autoTargetingCheckbox')
+  if autoTargetingCheckbox then
+    autoTargetingCheckbox:setChecked(storage.combat.autoTargeting ~= false)
+    autoTargetingCheckbox.onCheckChange = function(widget, checked)
+      storage.combat.autoTargeting = checked
+      SimplifiedBot.saveStorage()
+    end
+  end
+
   local attackAllCheckbox = combatPanel:recursiveGetChildById('attackAllCheckbox')
   if attackAllCheckbox then
     attackAllCheckbox:setChecked(storage.combat.attackAll)

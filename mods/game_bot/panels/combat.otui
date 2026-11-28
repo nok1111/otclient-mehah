@@ -34,6 +34,17 @@ Panel
       margin-right: 2
     
     CheckBox
+      id: autoTargetingCheckbox
+      !text: tr('Auto Targeting')
+      !tooltip: tr('Disable to cast spells only on your manually selected target. Target selection settings are ignored.')
+      anchors.top: prev.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      margin-left: 5
+      margin-right: 5
+
+    CheckBox
       id: attackAllCheckbox
       !text: tr('Attack All Monsters')
       anchors.top: prev.bottom

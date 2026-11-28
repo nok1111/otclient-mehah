@@ -221,34 +221,52 @@ Window
     pixels-scroll: true
   Panel
     id: filters
-    size: 140 115
+    size: 190 160
     image-source: /images/ui/2pixel_up_frame_borderimage
     image-border: 5
     anchors.top: fallbackPanel.top
     anchors.left: list.right
     margin-left: 5
     padding: 7
-    image-size: 140 111
+    image-size: 190 156
     Label
       id: label
       !text: tr('Quick Loot Filter:')
       color: #C0C0C0
       anchors.top: parent.top
       anchors.left: parent.left
+    CheckBox
+      id: accepted
+      !text: tr('Loot only listed items')
+      !tooltip: tr('Collect only items on the accepted list.')
+      anchors.top: label.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 8
+      @onCheckChange: QuickLoot.filter(self, self:isChecked())
+    CheckBox
+      id: skipped
+      !text: tr('Loot all except listed')
+      !tooltip: tr('Collect everything except items on the excluded list. An empty list allows all loot.')
+      anchors.top: accepted.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
+      @onCheckChange: QuickLoot.filter(self, self:isChecked())
     QtButton
       id: clear
-      size: 128 20
-      !text: tr('Clear Accepted Loot List')
+      size: 176 20
+      !text: tr('Clear Accepted List')
       color: #C0C0C0
       font: small-9px
-      anchors.top: label.bottom
+      anchors.top: skipped.bottom
       anchors.left: parent.left
       margin-top: 10
       @onClick: QuickLoot.clearFilterItems()
     QtButton
       id: add
-      size: 128 20
-      !text: tr('Add to Accepted Loot List')
+      size: 176 20
+      !text: tr('Add Accepted Item')
       color: #C0C0C0
       font: small-9px
       anchors.bottom: parent.bottom
