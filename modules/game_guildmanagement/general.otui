@@ -8,7 +8,7 @@ Panel
       id: general
       anchors.top: parent.top
       anchors.left: parent.left
-      size: 230 114
+      size: 230 86
       text: General
       layout: verticalBox
 
@@ -25,23 +25,6 @@ Panel
 
         ComboBox
           id: status
-
-      Panel
-        height: 23
-        margin-top: 5
-        layout: horizontalBox
-
-        Label
-          margin-top: 9
-          width: 128
-          color: #dfdfdf
-          text: Required Level
-
-        TextEdit
-          id: reqLevel
-          width: 91
-          text: 50
-          @onSetup: self:setValidCharacters('0123456789')
 
       Panel
         height: 23

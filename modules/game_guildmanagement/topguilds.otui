@@ -190,9 +190,32 @@ GuildEntry < MiniPanel
         text: Send Join Request
 
 Panel
+  Panel
+    id: searchBar
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 22
+    layout: horizontalBox
+
+    Label
+      margin-top: 5
+      margin-right: 5
+      color: #dfdfdf
+      text: Search
+
+    TextEdit
+      id: search
+      width: 200
+      @onTextChange: onTopGuildsSearch(self)
+
   UIScrollArea
     id: list
-    anchors.fill: parent
+    anchors.top: searchBar.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 5
     vertical-scrollbar: scrollbar
     image-source: /images/ui/textedit
     image-border: 1

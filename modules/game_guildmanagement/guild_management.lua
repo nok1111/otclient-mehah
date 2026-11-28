@@ -664,6 +664,11 @@ function onTopGuildsData(data)
   lastTop = lastTop + #data.top
   maxTop = data.last
 
+  local search = topGuildsPanel:recursiveGetChildById("search")
+  if search then
+    onTopGuildsSearch(search)
+  end
+
   updateWarsTable(lastTop - #data.top)
 
   if data.new then
@@ -675,6 +680,14 @@ end
 function requestJoin(btn)
   local guildId = btn.guild
   sendPacket("request", guildId)
+end
+
+function onTopGuildsSearch(edit)
+  local filter = edit:getText():lower()
+  for _, entry in ipairs(topGuildsPanel.list:getChildren()) do
+    local name = entry:getText():lower()
+    entry:setVisible(filter == "" or name:find(filter, 1, true) ~= nil)
+  end
 end
 
 function onTopGuildsScroll(scrollarea, virtualOffset)
@@ -1515,14 +1528,13 @@ end
 
 function createGuild()
   local status = tonumber(generalPanel.noGuild.general:recursiveGetChildById("status"):getCurrentOption().data)
-  local reqLevel = tonumber(generalPanel.noGuild.general:recursiveGetChildById("reqLevel"):getText())
   local language = tonumber(generalPanel.noGuild.general:recursiveGetChildById("language"):getCurrentOption().data)
   local name = generalPanel.noGuild.info:recursiveGetChildById("name"):getText()
 
   local data = {
     name = name,
     status = status,
-    reqLevel = reqLevel,
+    reqLevel = 0,
     lang = language,
     emblem = createEmblem
   }
